@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="A.E.G.I.S.">
+    <meta name="theme-color" content="#000000">
+    <!-- ★XSS多層防御（CSP）：通信先をCognitoとLambda URLのみに厳格制限（URL変更時はconnect-srcも更新） -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://us-east-1dgvsxu41t.auth.us-east-1.amazoncognito.com https://z7c7335awshqy53jl5fdpzshna0nxvpp.lambda-url.us-east-1.on.aws; object-src 'none'; base-uri 'self';">
+    <title>A.E.G.I.S. - Universal AI Assistant</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Markdown変換 & XSSサニタイズライブラリ -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+
+    <!-- シンタックスハイライト (highlight.js) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        ai: {
+                            bg: '#050505',
+                            panel: 'rgba(20, 20, 22, 0.6)',
+                            border: 'rgba(255, 255, 255, 0.08)',
+                            primary: '#6366f1',
+                            secondary: '#14b8a6',
+                            text: '#e2e8f0',
+                            muted: '#94a3b8'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #050505;
+            background-image: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.08), transparent 50%);
+            color: #e2e8f0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass-panel {
+            background: rgba(20, 20, 25, 0.5);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        #chat-box,
+        #chat-box * {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+            -webkit-touch-callout: default !important;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: none;
+            box-shadow: none;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        .typing-cursor::after {
+            content: '▌';
+            animation: blink 1s step-start infinite;
+            color: #14b8a6;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        .markdown-content p {
+            margin-bottom: 0.75em;
+        }
+
+        .markdown-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .markdown-content strong {
+            font-weight: 600;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.1em 0.3em;
+            border-radius: 4px;
+        }
+
+        .markdown-content ul {
+            list-style-type: disc;
+            padding-left: 1.5em;
+            margin-bottom: 0.75em;
+        }
+
+        .markdown-content ol {
+            list-style-type: decimal;
+            padding-left: 1.5em;
+            margin-bottom: 0.75em;
+        }
+
+        .markdown-content li {
+            margin-bottom: 0.25em;
+        }
+
+        .markdown-content code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.2em 0.4em;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9em;
+        }
+
+        .markdown-content pre {
+            background: rgba(0, 0, 0, 0.55);
+            padding: 0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 0.75em;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .markdown-content pre code {
+            background: transparent !important;
+            padding: 0.9em 1em !important;
+            display: block;
+            overflow-x: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            line-height: 1.5;
+        }
+
+        .code-block-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.4em 0.85em;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .markdown-content a {
+            color: #6366f1;
+            text-decoration: underline;
+        }
+
+        /* サイドバー用のスタイル */
+        #sidebar {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateX(-100%);
+        }
+
+        #sidebar.open {
+            transform: translateX(0);
+        }
+
+        .session-item.active {
+            background-color: rgba(99, 102, 241, 0.2);
+            border-left: 2px solid #6366f1;
+        }
+
+        /* モデル選択プルダウンのダークモード視認性対策 */
+        #model-selector {
+            color-scheme: dark;
+        }
+
+        #model-selector option {
+            background-color: #121216;
+            color: #f8fafc;
+        }
+    </style>
+</head>
+
+<body class="h-screen flex flex-col overflow-hidden font-sans antialiased">
+
+    <!-- サイドバー (Drawer) -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-40 hidden backdrop-blur-sm transition-opacity opacity-0"></div>
+    <div id="sidebar" class="fixed top-0 left-0 h-full w-72 bg-[#0a0a0c] border-r border-white/10 z-50 flex flex-col shadow-2xl">
+        <div class="px-4 pb-4 border-b border-white/10 flex justify-between items-center" style="padding-top: max(1rem, env(safe-area-inset-top, 20px));">
+            <h2 class="text-sm font-medium text-white/90">チャット履歴</h2>
+            <button id="close-sidebar-btn" class="p-2 text-white/50 hover:text-white/90 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div class="p-3">
+            <button id="sidebar-new-chat-btn" class="w-full py-2.5 px-4 rounded-xl border border-white/10 hover:bg-white/5 text-white/90 text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                新しいチャット
+            </button>
+        </div>
+        <div id="session-list" class="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
+            <div class="text-center text-xs text-white/30 mt-10">読み込み中...</div>
+        </div>
+    </div>
+
+    <!-- ヘッダー -->
+    <header class="px-4 sm:px-6 pb-4 flex justify-between items-center z-30" style="padding-top: max(1rem, env(safe-area-inset-top, 20px));">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button id="menu-btn" class="p-1 -ml-1 sm:-ml-2 text-white/70 hover:text-white transition-colors shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+            <div class="relative flex items-center justify-center w-7 h-7 rounded-full bg-white/5 border border-white/10 shrink-0">
+                <span id="header-status-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-teal-400 transition-colors duration-500"></span>
+            </div>
+            <div class="min-w-0">
+                <h1 class="font-medium text-sm tracking-wide text-white/90 truncate">A.E.G.I.S.</h1>
+                <div class="flex items-center gap-2">
+                    <p id="user-badge" class="text-[10px] font-mono text-white/40 tracking-wider truncate">NOT LOGGED IN</p>
+                    <span id="admin-cost-badge" class="hidden text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 tracking-tight whitespace-nowrap" title="今月の推定API利用額（管理者限定）">¥0/月</span>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+            <!-- ★ハンズフリー連続会話（割り込み対応）トグルボタン -->
+            <button id="handsfree-btn" class="px-2.5 py-1.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-all text-[11px] font-medium text-white/60 hover:text-white flex items-center gap-1.5 active:scale-95" title="ハンズフリー連続会話（割り込み対応）ON/OFF">
+                <span id="handsfree-dot" class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                <span class="hidden sm:inline">Live会話</span>
+                <svg class="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"></path>
+                </svg>
+            </button>
+            <button id="mute-btn" class="p-2 rounded-full hover:bg-white/5 transition-colors text-rose-400 active:scale-95" title="音声のON/OFF">
+                <svg id="icon-voice-on" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z"></path>
+                </svg>
+                <svg id="icon-voice-off" class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h2.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                </svg>
+            </button>
+            <button id="config-btn" class="p-2 rounded-full hover:bg-white/5 transition-colors text-white/50 hover:text-white/90 active:scale-95" title="Settings">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+            </button>
+            <button id="new-chat-btn" class="p-2 rounded-full hover:bg-white/5 transition-colors text-white/50 hover:text-teal-400 active:scale-95" title="New Chat (リセット)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+            </button>
+            <button id="logout-btn-header" class="hidden p-2 rounded-full hover:bg-white/5 transition-colors text-white/40 hover:text-rose-400 active:scale-95" title="Logout">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <nav class="flex justify-between items-center px-4 sm:px-6 z-20 border-b border-white/5 gap-2">
+        <div class="flex items-center gap-4 sm:gap-6 shrink-0">
+            <button id="tab-chat" class="pb-3 text-xs font-medium tracking-wide text-white border-b-2 border-indigo-400 transition-all whitespace-nowrap">Conversation</button>
+            <button id="tab-vision" class="pb-3 text-xs font-medium tracking-wide text-white/40 hover:text-white/70 border-b-2 border-transparent transition-all whitespace-nowrap">Data Extraction</button>
+        </div>
+        <div class="pb-2 shrink-0">
+            <select id="model-selector" class="bg-[#121216] border border-white/15 text-white/90 text-[11px] sm:text-xs rounded-full px-2.5 sm:px-3 py-1 outline-none focus:border-indigo-500 transition-colors cursor-pointer max-w-[135px] sm:max-w-none truncate">
+                <option value="auto" class="bg-[#121216] text-white">Auto (Haiku/Sonnet)</option>
+                <option value="opus" class="bg-[#121216] text-white">Opus (推論特化)</option>
+                <option value="fable" class="bg-[#121216] text-white">Fable (自律エージェント)</option>
+            </select>
+        </div>
+    </nav>
+
+    <section class="relative w-full h-32 sm:h-40 flex-shrink-0 flex items-center justify-center overflow-hidden">
+        <div id="orb-ambient" class="absolute w-40 h-40 rounded-full bg-indigo-500/10 blur-[40px] pointer-events-none transition-colors duration-1000"></div>
+        <canvas id="orb-canvas" class="z-10 cursor-pointer transition-transform hover:scale-105" width="220" height="160" title="タップして音声を強制停止"></canvas>
+        <div id="live-transcript-preview" class="hidden absolute top-1 px-3 py-1 rounded-full bg-black/60 border border-rose-500/30 text-[11px] text-rose-200 max-w-[85%] truncate pointer-events-none z-20"></div>
+        <div class="absolute bottom-0 text-[10px] font-mono text-white/30 tracking-widest uppercase transition-all duration-500" id="ai-state-label">Ready</div>
+    </section>
+
+    <!-- 会話セクション -->
+    <main id="chat-section" class="flex-1 flex flex-col overflow-hidden relative">
+        <!-- PC向けドラッグ＆ドロップ用オーバーレイ -->
+        <div id="chat-drop-overlay" class="hidden absolute inset-0 z-30 bg-indigo-950/70 backdrop-blur-sm border-2 border-dashed border-indigo-400/70 m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none">
+            <svg class="w-10 h-10 text-indigo-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+            </svg>
+            <p class="text-sm font-medium text-white/90">ここにファイルをドロップして添付</p>
+            <p class="text-[11px] text-white/50 mt-1">画像 / ソースコード / PDF / CSV / Word / Excel（合計5件まで）</p>
+        </div>
+
+        <div id="chat-box" class="flex-1 overflow-y-auto px-6 py-6 space-y-6 pb-32 max-w-4xl mx-auto w-full">
+            <div class="flex items-start gap-4 animate-fade-in">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0 text-cyan-400 font-bold text-xs">AI</div>
+                <div class="flex-1 text-white/90 text-sm font-light leading-relaxed pt-1 space-y-2 select-text markdown-content">
+                    <p>こんにちは。<br>どのようなご用件でしょうか？右上の <strong>Live会話</strong> をONにすると、ハンズフリー連続会話＆割り込み（バージイン）が使えます。</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="absolute bottom-6 left-0 w-full px-4 sm:px-8 z-20">
+            <!-- 複数画像・ファイルプレビューエリア -->
+            <div id="chat-images-container" class="hidden mx-auto max-w-2xl mb-2 px-2 animate-fade-in">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="chat-images-count" class="text-[10px] font-mono text-white/50">添付: 0/5</span>
+                    <button id="chat-images-clear-all" class="text-[10px] text-rose-400 hover:text-rose-300 transition-colors">すべて削除</button>
+                </div>
+                <div id="chat-images-list" class="flex gap-2 overflow-x-auto pb-1 max-w-full items-center"></div>
+            </div>
+
+            <div class="glass-panel mx-auto max-w-2xl rounded-full p-1.5 flex items-center shadow-2xl">
+                <input type="file" id="chat-file-input" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.json,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.sql,.sh,.bash,.yaml,.yml,.xml,.c,.cpp,.h,.hpp,.java,.go,.rs,.rb,.php,.swift,.kt,.env,.log,.ini,.toml" multiple class="hidden">
+                <button id="clip-btn" class="relative flex-shrink-0 w-10 h-10 rounded-full hover:bg-white/10 text-white/70 flex items-center justify-center transition-all duration-300" title="画像・コード・PDF等を添付（最大5件）">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                    </svg>
+                    <span id="clip-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 bg-teal-500 rounded-full text-[10px] text-white flex items-center justify-center font-bold shadow"></span>
+                </button>
+
+                <button id="mic-btn" class="relative flex-shrink-0 w-10 h-10 rounded-full hover:bg-white/10 text-white/70 flex items-center justify-center transition-all duration-300 group" title="音声入力">
+                    <span id="mic-pulse" class="hidden absolute inset-0 rounded-full bg-rose-500/30 animate-ping"></span>
+                    <svg id="mic-icon" class="w-4 h-4 transition-colors group-hover:text-white relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                    </svg>
+                </button>
+
+                <textarea id="textInput" rows="1" placeholder="Message..." class="flex-1 bg-transparent border-none text-white/90 placeholder-white/30 text-sm px-4 py-2 font-light w-full resize-none max-h-32 overflow-y-auto leading-normal" style="height: 40px;"></textarea>
+
+                <button id="send-btn" class="flex-shrink-0 w-10 h-10 rounded-full bg-indigo-600/80 hover:bg-indigo-500 text-white flex items-center justify-center transition-all active:scale-90" title="送信">
+                    <svg id="send-icon" class="w-4 h-4 translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                    </svg>
+                    <svg id="stop-icon" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 画像解析(Data Extraction)セクション -->
+    <section id="vision-section" class="hidden flex-1 flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto px-6 py-6 space-y-6 max-w-4xl mx-auto w-full">
+            <div class="glass-panel rounded-3xl p-6">
+                <h2 class="text-sm font-medium text-white/90 mb-2 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg> Data Extraction
+                </h2>
+                <p class="text-xs text-white/40 font-light mb-6">領収書や手書きの表画像をアップロードすると、AIが解析しExcel用のCSVデータに変換します。</p>
+                <div id="drop-zone" class="border border-dashed border-white/10 hover:border-white/30 rounded-2xl p-8 text-center cursor-pointer transition-all bg-white/[0.02] hover:bg-white/[0.04]">
+                    <input type="file" id="file-input" accept="image/*" class="hidden" capture="environment">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white/50">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                        </div>
+                        <p class="text-sm text-white/60 font-light">タップして画像を選択</p>
+                    </div>
+                </div>
+
+                <div id="vision-preview-card" class="hidden mt-6 animate-fade-in">
+                    <div class="flex items-center gap-4 bg-white/5 p-3 rounded-2xl border border-white/5">
+                        <img id="image-preview" class="w-16 h-16 object-cover rounded-xl bg-black/40 border border-white/10" alt="Preview">
+                        <div class="flex-1 min-w-0">
+                            <p id="vision-filename" class="text-xs font-medium text-white/90 truncate"></p>
+                            <p id="vision-status" class="text-[10px] text-white/40 mt-0.5">Ready to analyze</p>
+                        </div>
+                        <button id="analyze-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-all active:scale-95">解析実行</button>
+                    </div>
+                </div>
+
+                <div id="vision-result-container" class="hidden mt-6 animate-fade-in">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-xs font-medium text-white/80">解析データ一覧</h3>
+                        <button id="download-csv-btn" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-medium transition-all flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                            CSVダウンロード
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-white/10">
+                        <table id="result-table" class="w-full text-left text-xs"></table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ログイン画面 -->
+    <div id="auth-screen" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#050505]/95 backdrop-blur-md transition-opacity duration-500">
+        <div class="glass-panel rounded-3xl p-8 max-w-sm w-full shadow-2xl text-center border-white/10">
+            <div class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-4 border border-indigo-500/30">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8V7z"></path>
+                </svg>
+            </div>
+            <h2 class="text-lg font-medium text-white/90 mb-1">A.E.G.I.S. Secure Access</h2>
+            <p class="text-xs text-white/40 mb-6 font-light">管理者が許可したCognitoアカウントのみアクセス可能です（PKCE＋自動更新対応）。</p>
+            <button id="cognito-login-btn" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-all active:scale-95 shadow-lg shadow-indigo-500/20">
+                Cognito でログイン
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD トースト -->
+    <div id="hud-toast" class="fixed left-1/2 -translate-x-1/2 z-[120] pointer-events-none transition-opacity duration-300 opacity-0" style="top: max(1.5rem, env(safe-area-inset-top, 20px));">
+        <div class="glass-panel px-4 py-2 rounded-full flex items-center gap-2 shadow-2xl border-white/10">
+            <span id="toast-icon" class="text-indigo-400 font-bold text-sm">ℹ</span>
+            <span id="toast-msg" class="text-xs font-light text-white/90"></span>
+        </div>
+    </div>
+
+    <!-- システム設定モーダル -->
+    <div id="config-modal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+        <div class="glass-panel rounded-3xl p-6 max-w-md w-full max-h-[85vh] overflow-y-auto shadow-2xl border-white/10">
+            <h3 class="text-sm font-medium text-white/90 mb-4 flex items-center gap-2">
+                <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                </svg> システム設定
+            </h3>
+            <div class="space-y-4 text-xs font-light">
+                <div>
+                    <label class="block text-white/60 mb-1">Lambda Function URL (API)</label>
+                    <input type="text" id="api-url-input" placeholder="https://xxxxxx.lambda-url...amazonaws.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white/90">
+                </div>
+                <div>
+                    <label class="block text-white/60 mb-1">Cognito Domain</label>
+                    <input type="text" id="cognito-domain-input" placeholder="https://xxxxxx.auth...amazoncognito.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white/90">
+                </div>
+                <div>
+                    <label class="block text-white/60 mb-1">App Client ID</label>
+                    <input type="text" id="client-id-input" placeholder="3a4b5c6d..." class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white/90">
+                </div>
+
+                <div class="pt-4 border-t border-white/10 mt-4">
+                    <label class="block text-white/60 mb-2">外部サービス連携 (Google)</label>
+                    <div class="space-y-2">
+                        <input type="text" id="google-client-id-input" placeholder="Google Client ID" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white/90 text-xs mb-2">
+                        <button id="google-link-btn" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                            </svg>
+                            Googleアカウントと連携
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="close-modal-btn" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors">キャンセル</button>
+                <button id="save-config-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- セッション編集・削除用カスタムモーダル -->
+    <div id="session-action-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+        <div class="glass-panel rounded-2xl p-5 max-w-sm w-full shadow-2xl border-white/10">
+            <h3 id="session-modal-title" class="text-sm font-medium text-white/90 mb-3">チャット名の変更</h3>
+            <div id="session-rename-body" class="hidden">
+                <input type="text" id="session-rename-input" maxlength="40" placeholder="新しいタイトルを入力" class="w-full bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-white/90 focus:border-indigo-400">
+            </div>
+            <p id="session-delete-body" class="hidden text-xs text-white/70 leading-relaxed"></p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button id="session-modal-cancel" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors">キャンセル</button>
+                <button id="session-modal-confirm" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- メインスクリプト -->
+    <script>
+        // ==============================================================================
+        // 1. 設定項目（Cognito & API Gateway）
+        // ==============================================================================
+        let COGNITO_DOMAIN = localStorage.getItem('AEGIS_COGNITO_DOMAIN') || "https://us-east-1dgvsxu41t.auth.us-east-1.amazoncognito.com";
+        let CLIENT_ID = localStorage.getItem('AEGIS_CLIENT_ID') || "2dqtjdfl7e3kn6lpfh97066l3a";
+        let BASE_API_URL = localStorage.getItem('AEGIS_API_URL') || "https://z7c7335awshqy53jl5fdpzshna0nxvpp.lambda-url.us-east-1.on.aws";
+
+        const REDIRECT_URI = window.location.origin + window.location.pathname;
+
+        let idToken = localStorage.getItem('AEGIS_ID_TOKEN') || "";
+        let refreshToken = localStorage.getItem('AEGIS_REFRESH_TOKEN') || "";
+        let refreshInFlight = null;
+        let CURRENT_USER_ID = "me";
+        let isVoiceEnabled = false;
+        let currentAudio = null;
+        let currentAIState = 'idle';
+
+        // ★ハンズフリー連続会話＆割り込み（バージイン）＆オーブ振幅連動用
+        let isHandsFreeMode = false;
+        let aecMicStream = null;
+        let lastSpokenPlainText = "";
+        let audioStartedAt = 0;
+        let currentAnalyser = null;
+        let analyserDataArray = null;
+        let currentMediaSource = null;
+        let handsFreeIdleTimer = null;
+        const HANDSFREE_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3分間無音で自動終了
+
+        // セッション管理・ストリーミング中断用変数
+        let currentSessionId = localStorage.getItem('AEGIS_SESSION_ID') || `sess_${Date.now()}`;
+        let isFirstMessageInSession = true;
+        let sessionList = [];
+        let activeAbortController = null;
+        let activeRequestId = null;
+        let openSessionMenuId = null;
+        let currentHistoryOldestTs = null;
+        let currentHistoryHasMore = false;
+        const authScreen = document.getElementById('auth-screen');
+        const loginBtn = document.getElementById('cognito-login-btn');
+        const headerLogoutBtn = document.getElementById('logout-btn-header');
+        const userBadge = document.getElementById('user-badge');
+        const liveTranscriptPreview = document.getElementById('live-transcript-preview');
+
+        // ==============================================================================
+        // セキュリティ・コードブロック強化ヘルパー
+        // ==============================================================================
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            } [tag] || tag));
+        }
+
+        function renderSafeMarkdown(mdText) {
+            const rawHtml = typeof marked !== 'undefined' ? marked.parse(mdText || "") : escapeHTML(mdText || "").replace(/\n/g, '<br>');
+            if (typeof DOMPurify !== 'undefined') {
+                return DOMPurify.sanitize(rawHtml, {
+                    ADD_TAGS: ['button'],
+                    ADD_ATTR: ['data-id']
+                });
+            }
+            return escapeHTML(mdText || "").replace(/\n/g, '<br>');
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                return true;
+            } catch (e) {
+                document.body.removeChild(textarea);
+                return false;
+            }
+        }
+
+        function enhanceCodeBlocks(container) {
+            if (!container) return;
+            const preBlocks = container.querySelectorAll('pre');
+            preBlocks.forEach((pre) => {
+                if (pre.dataset.enhanced === 'true') return;
+                const codeEl = pre.querySelector('code');
+                if (!codeEl) return;
+
+                pre.dataset.enhanced = 'true';
+                const rawCodeText = codeEl.textContent || '';
+
+                if (typeof hljs !== 'undefined') {
+                    try {
+                        hljs.highlightElement(codeEl);
+                    } catch (e) {}
+                }
+
+                const langMatch = (codeEl.className || '').match(/language-([a-zA-Z0-9_+-]+)/);
+                const langLabel = langMatch ? langMatch[1] : 'code';
+
+                const header = document.createElement('div');
+                header.className = 'code-block-header';
+
+                const langSpan = document.createElement('span');
+                langSpan.textContent = langLabel;
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white/80 hover:text-white text-[10px] transition-colors flex items-center gap-1';
+                copyBtn.textContent = '📋 コピー';
+                copyBtn.addEventListener('click', () => {
+                    const ok = copyToClipboard(rawCodeText);
+                    if (ok) {
+                        copyBtn.textContent = '✓ コピー済';
+                        copyBtn.classList.add('text-teal-300');
+                        showToast('コードをコピーしました', 'success');
+                        setTimeout(() => {
+                            copyBtn.textContent = '📋 コピー';
+                            copyBtn.classList.remove('text-teal-300');
+                        }, 1800);
+                    } else {
+                        showToast('コピーに失敗しました', 'alert');
+                    }
+                });
+
+                header.appendChild(langSpan);
+                header.appendChild(copyBtn);
+                pre.insertBefore(header, codeEl);
+            });
+        }
+
+        // ==============================================================================
+        // 認証処理（PKCE Authorization Code Flow ＋ リフレッシュトークン自動更新）
+        // ==============================================================================
+        function base64UrlEncode(uint8Array) {
+            let binary = '';
+            for (let i = 0; i < uint8Array.length; i++) {
+                binary += String.fromCharCode(uint8Array[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function generateRandomString(byteLength = 32) {
+            const bytes = new Uint8Array(byteLength);
+            window.crypto.getRandomValues(bytes);
+            return base64UrlEncode(bytes);
+        }
+
+        async function generateCodeChallenge(verifier) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(verifier);
+            const digest = await window.crypto.subtle.digest('SHA-256', data);
+            return base64UrlEncode(new Uint8Array(digest));
+        }
+
+        function parseJwt(token) {
+            try {
+                return JSON.parse(window.atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function clearAuthTokens() {
+            idToken = "";
+            refreshToken = "";
+            localStorage.removeItem('AEGIS_ID_TOKEN');
+            localStorage.removeItem('AEGIS_REFRESH_TOKEN');
+            localStorage.removeItem('AEGIS_PKCE_VERIFIER');
+            localStorage.removeItem('AEGIS_PKCE_STATE');
+        }
+
+        function showLoginScreen() {
+            authScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            headerLogoutBtn.classList.add('hidden');
+            userBadge.innerText = "NOT LOGGED IN";
+        }
+
+        async function exchangeCodeForTokens(authCode) {
+            const verifier = localStorage.getItem('AEGIS_PKCE_VERIFIER');
+            if (!verifier) {
+                throw new Error("PKCE検証キーが見つかりません。もう一度ログインしてください。");
+            }
+            const cleanDomain = COGNITO_DOMAIN.replace(/\/+$/, '');
+            const params = new URLSearchParams({
+                grant_type: 'authorization_code',
+                client_id: CLIENT_ID,
+                code: authCode,
+                redirect_uri: REDIRECT_URI,
+                code_verifier: verifier
+            });
+
+            const res = await fetch(`${cleanDomain}/oauth2/token`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: params.toString()
+            });
+
+            const data = await res.json();
+            if (!res.ok || !data.id_token) {
+                throw new Error(data.error_description || data.error || "トークン交換に失敗しました");
+            }
+
+            idToken = data.id_token;
+            localStorage.setItem('AEGIS_ID_TOKEN', idToken);
+            if (data.refresh_token) {
+                refreshToken = data.refresh_token;
+                localStorage.setItem('AEGIS_REFRESH_TOKEN', refreshToken);
+            }
+            localStorage.removeItem('AEGIS_PKCE_VERIFIER');
+            localStorage.removeItem('AEGIS_PKCE_STATE');
+        }
+
+        async function refreshIdToken() {
+            if (!refreshToken || !COGNITO_DOMAIN || !CLIENT_ID) return false;
+            if (refreshInFlight) return refreshInFlight;
+
+            refreshInFlight = (async () => {
+                try {
+                    const cleanDomain = COGNITO_DOMAIN.replace(/\/+$/, '');
+                    const params = new URLSearchParams({
+                        grant_type: 'refresh_token',
+                        client_id: CLIENT_ID,
+                        refresh_token: refreshToken
+                    });
+
+                    const res = await fetch(`${cleanDomain}/oauth2/token`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: params.toString()
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok || !data.id_token) {
+                        throw new Error(data.error_description || data.error || "Token refresh failed");
+                    }
+
+                    idToken = data.id_token;
+                    localStorage.setItem('AEGIS_ID_TOKEN', idToken);
+                    if (data.refresh_token) {
+                        refreshToken = data.refresh_token;
+                        localStorage.setItem('AEGIS_REFRESH_TOKEN', refreshToken);
+                    }
+                    localStorage.setItem('AEGIS_LAST_ACTIVE', Date.now().toString());
+                    return true;
+                } catch (err) {
+                    console.error("Refresh token error:", err);
+                    clearAuthTokens();
+                    showLoginScreen();
+                    return false;
+                } finally {
+                    refreshInFlight = null;
+                }
+            })();
+
+            return refreshInFlight;
+        }
+
+        async function ensureValidToken() {
+            if (!idToken) {
+                if (refreshToken) return await refreshIdToken();
+                return false;
+            }
+            const claims = parseJwt(idToken);
+            const nowMs = Date.now();
+            const REFRESH_BUFFER_MS = 5 * 60 * 1000;
+
+            if (!claims || !claims.exp || (claims.exp * 1000 - nowMs) < REFRESH_BUFFER_MS) {
+                if (refreshToken) {
+                    return await refreshIdToken();
+                }
+                if (!claims || !claims.exp || claims.exp * 1000 <= nowMs) {
+                    clearAuthTokens();
+                    showLoginScreen();
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        async function checkAuth() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const authCode = urlParams.get('code');
+            const returnedState = urlParams.get('state');
+            const authError = urlParams.get('error');
+
+            if (authError) {
+                window.history.replaceState(null, null, window.location.pathname);
+                showToast(`ログインエラー: ${authError}`, 'alert');
+                showLoginScreen();
+                return;
+            }
+
+            if (authCode) {
+                const expectedState = localStorage.getItem('AEGIS_PKCE_STATE');
+                window.history.replaceState(null, null, window.location.pathname);
+                if (expectedState && returnedState !== expectedState) {
+                    clearAuthTokens();
+                    showToast("認証状態(state)が一致しません。再ログインしてください。", "alert");
+                    showLoginScreen();
+                    return;
+                }
+                try {
+                    await exchangeCodeForTokens(authCode);
+                } catch (err) {
+                    clearAuthTokens();
+                    showToast(err.message, 'alert');
+                    showLoginScreen();
+                    return;
+                }
+            }
+
+            const isValid = await ensureValidToken();
+            if (isValid && idToken) {
+                const claims = parseJwt(idToken);
+                if (claims) {
+                    CURRENT_USER_ID = claims['cognito:username'] || claims['sub'] || "User";
+                    localStorage.setItem('AEGIS_LAST_ACTIVE', Date.now().toString());
+                    authScreen.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => authScreen.classList.add('hidden'), 500);
+                    headerLogoutBtn.classList.remove('hidden');
+                    userBadge.innerText = CURRENT_USER_ID.toUpperCase();
+                    showToast(`Logged in as ${CURRENT_USER_ID}`, 'success');
+                    // ★リロード・再起動時は前回のセッション履歴を自動で画面に復元
+                    loadSessions(true);
+                    return;
+                }
+            }
+
+            clearAuthTokens();
+            showLoginScreen();
+        }
+
+        loginBtn.addEventListener('click', async () => {
+            if (!COGNITO_DOMAIN || COGNITO_DOMAIN.includes("your-domain")) {
+                showToast("設定アイコンからCognitoドメインを入力してください", "alert");
+                document.getElementById('config-btn').click();
+                return;
+            }
+            if (!window.crypto || !window.crypto.subtle) {
+                showToast("HTTPS環境でアクセスしてください（PKCE暗号化に必要）", "alert");
+                return;
+            }
+            try {
+                const verifier = generateRandomString(48);
+                const challenge = await generateCodeChallenge(verifier);
+                const state = generateRandomString(16);
+
+                localStorage.setItem('AEGIS_PKCE_VERIFIER', verifier);
+                localStorage.setItem('AEGIS_PKCE_STATE', state);
+
+                const cleanDomain = COGNITO_DOMAIN.replace(/\/+$/, '');
+                const authUrl = `${cleanDomain}/oauth2/authorize?client_id=${encodeURIComponent(CLIENT_ID)}&response_type=code&scope=${encodeURIComponent('openid email profile')}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&code_challenge_method=S256&code_challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}`;
+                window.location.href = authUrl;
+            } catch (err) {
+                console.error('PKCE init error:', err);
+                showToast('ログイン準備中にエラーが発生しました', 'alert');
+            }
+        });
+
+        headerLogoutBtn.addEventListener('click', async () => {
+            const tokenToRevoke = refreshToken || localStorage.getItem('AEGIS_REFRESH_TOKEN');
+            if (tokenToRevoke && COGNITO_DOMAIN && CLIENT_ID) {
+                try {
+                    const cleanDomain = COGNITO_DOMAIN.replace(/\/+$/, '');
+                    await fetch(`${cleanDomain}/oauth2/revoke`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: new URLSearchParams({
+                            token: tokenToRevoke,
+                            client_id: CLIENT_ID
+                        }).toString()
+                    });
+                } catch (e) {
+                    console.warn('Token revoke failed (continuing logout):', e);
+                }
+            }
+            clearAuthTokens();
+            showToast("Logged out", "info");
+
+            if (COGNITO_DOMAIN && CLIENT_ID) {
+                const cleanDomain = COGNITO_DOMAIN.replace(/\/+$/, '');
+                const logoutUrl = `${cleanDomain}/logout?` + new URLSearchParams({
+                    client_id: CLIENT_ID,
+                    logout_uri: REDIRECT_URI
+                }).toString();
+                window.location.href = logoutUrl;
+                return;
+            }
+            showLoginScreen();
+        });
+
+        // ==============================================================================
+        // サウンド・トースト・音声振幅連動オーブ演出
+        // ==============================================================================
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playSound(type = 'beep') {
+            try {
+                const ctxAudio = ensureAudioContext();
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.connect(gain);
+                gain.connect(ctxAudio.destination);
+                const now = ctxAudio.currentTime;
+                if (type === 'beep') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.exponentialRampToValueAtTime(2400, now + 0.05);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } else if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.setValueAtTime(1108.73, now + 0.08);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'interrupt') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(660, now);
+                    osc.frequency.exponentialRampToValueAtTime(990, now + 0.06);
+                    gain.gain.setValueAtTime(0.035, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                }
+            } catch (e) {}
+        }
+
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('hud-toast');
+            document.getElementById('toast-msg').innerText = msg;
+            const iconEl = document.getElementById('toast-icon');
+            iconEl.innerHTML = type === 'alert' ? '✕' : (type === 'success' ? '✓' : 'ℹ');
+            iconEl.className = type === 'alert' ? 'text-rose-400 font-bold' : (type === 'success' ? 'text-teal-400 font-bold' : 'text-indigo-400 font-bold');
+            toast.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => toast.classList.replace('opacity-100', 'opacity-0'), 2500);
+        }
+
+        function setVoiceEnabled(enabled, silent = false) {
+            isVoiceEnabled = enabled;
+            if (isVoiceEnabled) {
+                document.getElementById('icon-voice-on').classList.remove('hidden');
+                document.getElementById('icon-voice-off').classList.add('hidden');
+                document.getElementById('mute-btn').classList.replace('text-rose-400', 'text-white/90');
+                if (!silent) showToast('音声 ON', 'info');
+            } else {
+                document.getElementById('icon-voice-on').classList.add('hidden');
+                document.getElementById('icon-voice-off').classList.remove('hidden');
+                document.getElementById('mute-btn').classList.replace('text-white/90', 'text-rose-400');
+                if (!silent) showToast('音声 OFF (ミュート)', 'info');
+                stopAudio();
+            }
+        }
+
+        document.getElementById('mute-btn').addEventListener('click', () => {
+            setVoiceEnabled(!isVoiceEnabled);
+        });
+
+        function cleanupAudioAnalyser() {
+            try {
+                if (currentMediaSource) currentMediaSource.disconnect();
+                if (currentAnalyser) currentAnalyser.disconnect();
+            } catch (e) {}
+            currentMediaSource = null;
+            currentAnalyser = null;
+            analyserDataArray = null;
+        }
+
+        function stopAudio() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+                currentAudio = null;
+            }
+            cleanupAudioAnalyser();
+            if (currentAIState === 'speaking') {
+                setAIState(isHandsFreeMode ? 'listening' : 'idle');
+            }
+        }
+
+        const canvas = document.getElementById('orb-canvas');
+        const ctx = canvas.getContext('2d');
+        let time = 0;
+        let smoothedAmplitude = 0;
+
+        function setAIState(newState) {
+            currentAIState = newState;
+            const label = document.getElementById('ai-state-label');
+            const dot = document.getElementById('header-status-dot');
+            const ambient = document.getElementById('orb-ambient');
+            if (newState === 'listening') {
+                label.innerText = isHandsFreeMode ? 'Live Listening...' : 'Listening...';
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse';
+                ambient.className = 'absolute w-40 h-40 rounded-full bg-rose-500/15 blur-[40px] pointer-events-none transition-colors duration-700';
+            } else if (newState === 'thinking') {
+                label.innerText = 'Processing...';
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping';
+                ambient.className = 'absolute w-40 h-40 rounded-full bg-indigo-500/15 blur-[40px] pointer-events-none transition-colors duration-700';
+            } else if (newState === 'speaking') {
+                label.innerText = isHandsFreeMode ? 'Speaking (割り込み可)' : 'Responding...';
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse';
+                ambient.className = 'absolute w-40 h-40 rounded-full bg-teal-500/15 blur-[40px] pointer-events-none transition-colors duration-700';
+            } else {
+                label.innerText = 'Ready';
+                dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-white/20';
+                ambient.className = 'absolute w-40 h-40 rounded-full bg-white/5 blur-[40px] pointer-events-none transition-colors duration-700';
+            }
+        }
+
+        function renderSmoothOrb() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            time += 0.025;
+
+            // ★音声振幅リアルタイム取得（Polly再生中は声に合わせてオーブが脈動）
+            let targetAmp = 0;
+            if (currentAIState === 'speaking' && currentAnalyser && analyserDataArray) {
+                currentAnalyser.getByteFrequencyData(analyserDataArray);
+                let sum = 0;
+                const binCount = Math.min(analyserDataArray.length, 32);
+                for (let i = 0; i < binCount; i++) sum += analyserDataArray[i];
+                targetAmp = (sum / binCount) / 255; // 0.0 〜 1.0
+            }
+            smoothedAmplitude += (targetAmp - smoothedAmplitude) * 0.25;
+
+            let baseRadius = 34;
+            let colorCore = 'rgba(255, 255, 255, 0.9)';
+            let colorOuter = 'rgba(255, 255, 255, 0.1)';
+            let pulse = Math.sin(time) * 2;
+
+            if (currentAIState === 'listening') {
+                colorCore = 'rgba(251, 113, 133, 0.95)';
+                colorOuter = 'rgba(225, 29, 72, 0.24)';
+                pulse = Math.sin(time * 4) * 5;
+            } else if (currentAIState === 'thinking') {
+                colorCore = 'rgba(129, 140, 248, 0.95)';
+                colorOuter = 'rgba(79, 70, 229, 0.24)';
+                pulse = Math.cos(time * 3.5) * 4;
+            } else if (currentAIState === 'speaking') {
+                colorCore = 'rgba(45, 212, 191, 0.95)';
+                colorOuter = 'rgba(20, 184, 166, 0.28)';
+                pulse = smoothedAmplitude > 0.01 ?
+                    smoothedAmplitude * 24 :
+                    Math.sin(time * 6) * 5;
+            }
+
+            const r = baseRadius + pulse;
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.9);
+            grad.addColorStop(0, colorCore);
+            grad.addColorStop(0.45, colorOuter);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 外周リング1
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(time * 0.6);
+            ctx.strokeStyle = colorCore;
+            ctx.lineWidth = 1.2;
+            ctx.globalAlpha = 0.35 + smoothedAmplitude * 0.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, r + 9, 0, Math.PI * 1.5);
+            ctx.stroke();
+            ctx.restore();
+
+            // 外周リング2（Live会話モード時・発話時に逆回転リングを表示）
+            if (isHandsFreeMode || currentAIState === 'speaking') {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-time * 0.9);
+                ctx.strokeStyle = colorCore;
+                ctx.lineWidth = 0.8;
+                ctx.globalAlpha = 0.2 + smoothedAmplitude * 0.35;
+                ctx.beginPath();
+                ctx.arc(0, 0, r + 16, Math.PI * 0.2, Math.PI * 1.1);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(renderSmoothOrb);
+        }
+        renderSmoothOrb();
+
+        canvas.addEventListener('click', () => {
+            stopAudio();
+            playSound('success');
+            showToast('音声を停止しました');
+        });
+
+        // ==============================================================================
+        // 2. サイドバー制御・セッション管理（編集・削除対応）
+        // ==============================================================================
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const menuBtn = document.getElementById('menu-btn');
+        const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+        const sessionListContainer = document.getElementById('session-list');
+        const sidebarNewChatBtn = document.getElementById('sidebar-new-chat-btn');
+        const chatBox = document.getElementById('chat-box');
+
+        function toggleSidebar() {
+            const isOpen = sidebar.classList.contains('open');
+            if (isOpen) {
+                sidebar.classList.remove('open');
+                sidebarOverlay.classList.remove('opacity-100');
+                setTimeout(() => sidebarOverlay.classList.add('hidden'), 300);
+            } else {
+                sidebarOverlay.classList.remove('hidden');
+                setTimeout(() => sidebarOverlay.classList.add('opacity-100'), 10);
+                sidebar.classList.add('open');
+                loadSessions(false);
+            }
+        }
+        menuBtn.addEventListener('click', toggleSidebar);
+        closeSidebarBtn.addEventListener('click', toggleSidebar);
+        sidebarOverlay.addEventListener('click', toggleSidebar);
+
+        function startNewSession() {
+            currentSessionId = `sess_${Date.now()}`;
+            localStorage.setItem('AEGIS_SESSION_ID', currentSessionId);
+            isFirstMessageInSession = true;
+            currentHistoryOldestTs = null;
+            currentHistoryHasMore = false;
+            chatBox.innerHTML = `
+        <div class="flex items-start gap-4 animate-fade-in">
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0 text-cyan-400 font-bold text-xs">AI</div>
+          <div class="flex-1 text-white/90 text-sm font-light leading-relaxed pt-1 space-y-2 select-text markdown-content">
+            <p>新しいチャットを始めます。<br>どのようなご用件でしょうか？</p>
+          </div>
+        </div>`;
+            renderSidebar();
+            if (window.innerWidth < 768 && sidebar.classList.contains('open')) toggleSidebar();
+        }
+        sidebarNewChatBtn.addEventListener('click', startNewSession);
+
+        const headerNewChatBtn = document.getElementById('new-chat-btn');
+        if (headerNewChatBtn) {
+            headerNewChatBtn.addEventListener('click', startNewSession);
+        }
+
+        async function loadSessions(autoRestoreCurrent = false) {
+            if (!BASE_API_URL) return;
+            if (!(await ensureValidToken())) return;
+            try {
+                const res = await fetch(`${BASE_API_URL.replace(/\/+$/, '')}/sessions`, {
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`
+                    }
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    sessionList = data.sessions || [];
+                    renderSidebar();
+                    if (autoRestoreCurrent) {
+                        const existsInList = sessionList.some(s => s.session_id === currentSessionId);
+                        if (existsInList) {
+                            await loadChatHistory(currentSessionId);
+                        } else {
+                            // 前回のセッションが未保存（空）または削除済みの場合は新規セッションとして扱う
+                            isFirstMessageInSession = true;
+                            localStorage.setItem('AEGIS_SESSION_ID', currentSessionId);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error("Session load error", err);
+            }
+        }
+
+        function renderSidebar() {
+            sessionListContainer.innerHTML = '';
+            if (sessionList.length === 0) {
+                sessionListContainer.innerHTML = '<div class="text-center text-xs text-white/30 mt-4">履歴はありません</div>';
+                return;
+            }
+            sessionList.forEach(session => {
+                const isActive = session.session_id === currentSessionId;
+                const row = document.createElement('div');
+                row.className = `session-item relative group flex items-center justify-between rounded-lg transition-colors ${isActive ? 'active text-indigo-100' : 'text-white/60 hover:bg-white/5 hover:text-white/90'}`;
+
+                const selectBtn = document.createElement('button');
+                selectBtn.type = 'button';
+                selectBtn.className = 'flex-1 text-left px-3 py-2.5 text-sm truncate min-w-0';
+                selectBtn.innerText = session.title || "新しいチャット";
+                selectBtn.addEventListener('click', () => {
+                    openSessionMenuId = null;
+                    loadChatHistory(session.session_id);
+                });
+
+                const moreBtn = document.createElement('button');
+                moreBtn.type = 'button';
+                moreBtn.className = 'p-2 text-white/40 hover:text-white transition-colors shrink-0';
+                moreBtn.title = 'メニュー';
+                moreBtn.innerText = '⋯';
+                moreBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openSessionMenuId = (openSessionMenuId === session.session_id) ? null : session.session_id;
+                    renderSidebar();
+                });
+
+                row.appendChild(selectBtn);
+                row.appendChild(moreBtn);
+
+                if (openSessionMenuId === session.session_id) {
+                    const menu = document.createElement('div');
+                    menu.className = 'absolute right-2 top-9 z-50 w-32 rounded-xl bg-[#16161d] border border-white/15 shadow-2xl py-1 overflow-hidden';
+
+                    const renameItem = document.createElement('button');
+                    renameItem.type = 'button';
+                    renameItem.className = 'w-full text-left px-3 py-2 text-xs text-white/85 hover:bg-white/10 transition-colors';
+                    renameItem.innerText = '名前を変更';
+                    renameItem.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openSessionMenuId = null;
+                        renderSidebar();
+                        openSessionActionModal('rename', session);
+                    });
+
+                    const deleteItem = document.createElement('button');
+                    deleteItem.type = 'button';
+                    deleteItem.className = 'w-full text-left px-3 py-2 text-xs text-rose-400 hover:bg-rose-500/15 transition-colors';
+                    deleteItem.innerText = '削除する';
+                    deleteItem.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openSessionMenuId = null;
+                        renderSidebar();
+                        openSessionActionModal('delete', session);
+                    });
+
+                    menu.appendChild(renameItem);
+                    menu.appendChild(deleteItem);
+                    row.appendChild(menu);
+                }
+
+                sessionListContainer.appendChild(row);
+            });
+        }
+
+        document.addEventListener('click', () => {
+            if (openSessionMenuId) {
+                openSessionMenuId = null;
+                renderSidebar();
+            }
+        });
+
+        const sessionActionModal = document.getElementById('session-action-modal');
+        const sessionModalTitle = document.getElementById('session-modal-title');
+        const sessionRenameBody = document.getElementById('session-rename-body');
+        const sessionRenameInput = document.getElementById('session-rename-input');
+        const sessionDeleteBody = document.getElementById('session-delete-body');
+        const sessionModalCancel = document.getElementById('session-modal-cancel');
+        const sessionModalConfirm = document.getElementById('session-modal-confirm');
+        let pendingSessionAction = null;
+
+        function openSessionActionModal(mode, session) {
+            pendingSessionAction = {
+                mode,
+                session
+            };
+            sessionActionModal.classList.remove('hidden');
+            if (mode === 'rename') {
+                sessionModalTitle.innerText = 'チャット名の変更';
+                sessionRenameBody.classList.remove('hidden');
+                sessionDeleteBody.classList.add('hidden');
+                sessionRenameInput.value = session.title || '';
+                sessionModalConfirm.innerText = '保存';
+                sessionModalConfirm.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors';
+                setTimeout(() => sessionRenameInput.focus(), 50);
+            } else {
+                sessionModalTitle.innerText = 'チャットの削除';
+                sessionRenameBody.classList.add('hidden');
+                sessionDeleteBody.classList.remove('hidden');
+                sessionDeleteBody.innerText = `「${session.title || '新しいチャット'}」の履歴を完全に削除しますか？この操作は取り消せません。`;
+                sessionModalConfirm.innerText = '削除する';
+                sessionModalConfirm.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition-colors';
+            }
+        }
+
+        function closeSessionActionModal() {
+            pendingSessionAction = null;
+            sessionActionModal.classList.add('hidden');
+        }
+
+        sessionModalCancel.addEventListener('click', closeSessionActionModal);
+        sessionActionModal.addEventListener('click', (e) => {
+            if (e.target === sessionActionModal) closeSessionActionModal();
+        });
+
+        sessionRenameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                sessionModalConfirm.click();
+            }
+        });
+
+        sessionModalConfirm.addEventListener('click', async () => {
+            if (!pendingSessionAction || !BASE_API_URL) return;
+            if (!(await ensureValidToken())) {
+                showToast('再ログインしてください', 'alert');
+                return;
+            }
+            const {
+                mode,
+                session
+            } = pendingSessionAction;
+            const cleanApiUrl = BASE_API_URL.replace(/\/+$/, '');
+
+            sessionModalConfirm.disabled = true;
+            try {
+                if (mode === 'rename') {
+                    const newTitle = sessionRenameInput.value.trim();
+                    if (!newTitle) {
+                        showToast('タイトルを入力してください', 'alert');
+                        return;
+                    }
+                    const res = await fetch(`${cleanApiUrl}/sessions/rename`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${idToken}`
+                        },
+                        body: JSON.stringify({
+                            session_id: session.session_id,
+                            title: newTitle
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') throw new Error(data.error || '変更に失敗しました');
+                    session.title = newTitle;
+                    renderSidebar();
+                    showToast('チャット名を変更しました', 'success');
+                    closeSessionActionModal();
+                } else {
+                    const res = await fetch(`${cleanApiUrl}/sessions/delete`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${idToken}`
+                        },
+                        body: JSON.stringify({
+                            session_id: session.session_id
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || data.status !== 'success') throw new Error(data.error || '削除に失敗しました');
+                    sessionList = sessionList.filter(s => s.session_id !== session.session_id);
+                    if (currentSessionId === session.session_id) {
+                        startNewSession();
+                    } else {
+                        renderSidebar();
+                    }
+                    showToast('チャットを削除しました', 'success');
+                    closeSessionActionModal();
+                }
+            } catch (err) {
+                showToast(err.message || '操作に失敗しました', 'alert');
+            } finally {
+                sessionModalConfirm.disabled = false;
+            }
+        });
+
+        function createHistoryMessageElement(msg) {
+            if (msg.role === 'user') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex gap-4 w-full justify-end animate-fade-in';
+                wrapper.innerHTML = `<div class="flex flex-col items-end max-w-[85%]"><div class="max-w-full w-fit bg-white/10 text-white rounded-2xl px-4 py-2 text-sm font-light leading-normal whitespace-pre-wrap break-words border border-white/5 text-left select-text">${escapeHTML(msg.message || '')}</div></div>`;
+                return wrapper;
+            }
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex gap-4 w-full justify-start animate-fade-in';
+            wrapper.innerHTML = `
+        <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0 text-cyan-400 font-bold text-xs">AI</div>
+        <div class="flex-1 max-w-[85%] text-white/90 text-sm font-light leading-relaxed break-words pt-1 space-y-2 select-text markdown-content">
+          ${renderSafeMarkdown(msg.message)}
+        </div>`;
+            enhanceCodeBlocks(wrapper);
+            return wrapper;
+        }
+
+        function renderLoadMoreHistoryButton(sid) {
+            const existing = document.getElementById('load-more-history-wrap');
+            if (existing) existing.remove();
+            if (!currentHistoryHasMore || !currentHistoryOldestTs) return;
+
+            const wrap = document.createElement('div');
+            wrap.id = 'load-more-history-wrap';
+            wrap.className = 'flex justify-center pb-2';
+            wrap.innerHTML = `<button type="button" id="load-more-history-btn" class="px-4 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/60 hover:text-white transition-colors">▲ 過去の履歴をさらに読み込む</button>`;
+            chatBox.insertBefore(wrap, chatBox.firstChild);
+
+            wrap.querySelector('#load-more-history-btn').addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                btn.disabled = true;
+                btn.innerText = '読み込み中...';
+                await loadOlderChatHistory(sid);
+            });
+        }
+
+        async function loadOlderChatHistory(sid) {
+            if (!BASE_API_URL || !currentHistoryOldestTs) return;
+            if (!(await ensureValidToken())) return;
+            const prevScrollHeight = chatBox.scrollHeight;
+            try {
+                const res = await fetch(`${BASE_API_URL.replace(/\/+$/, '')}/history?session_id=${encodeURIComponent(sid)}&before=${encodeURIComponent(currentHistoryOldestTs)}`, {
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`
+                    }
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    const olderItems = data.history || [];
+                    currentHistoryHasMore = Boolean(data.has_more);
+                    currentHistoryOldestTs = data.oldest_timestamp || (olderItems.length > 0 ? olderItems[0].timestamp : null);
+
+                    const wrap = document.getElementById('load-more-history-wrap');
+                    if (wrap) wrap.remove();
+
+                    const frag = document.createDocumentFragment();
+                    olderItems.forEach(msg => frag.appendChild(createHistoryMessageElement(msg)));
+                    chatBox.insertBefore(frag, chatBox.firstChild);
+                    renderLoadMoreHistoryButton(sid);
+
+                    // スクロール位置が飛ばないように補正
+                    chatBox.scrollTop = chatBox.scrollHeight - prevScrollHeight;
+                }
+            } catch (err) {
+                showToast('過去履歴の読み込みに失敗しました', 'alert');
+                renderLoadMoreHistoryButton(sid);
+            }
+        }
+
+        async function loadChatHistory(sid) {
+            if (!BASE_API_URL) return;
+            if (!(await ensureValidToken())) return;
+            currentSessionId = sid;
+            localStorage.setItem('AEGIS_SESSION_ID', currentSessionId);
+            isFirstMessageInSession = false;
+            currentHistoryOldestTs = null;
+            currentHistoryHasMore = false;
+            renderSidebar();
+            if (window.innerWidth < 768 && sidebar.classList.contains('open')) toggleSidebar();
+
+            chatBox.innerHTML = '<div class="text-center text-xs text-white/40 mt-10">履歴を読み込み中...</div>';
+            try {
+                const res = await fetch(`${BASE_API_URL.replace(/\/+$/, '')}/history?session_id=${encodeURIComponent(sid)}`, {
+                    headers: {
+                        'Authorization': `Bearer ${idToken}`
+                    }
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    chatBox.innerHTML = '';
+                    if (!data.history || data.history.length === 0) {
+                        startNewSession();
+                        return;
+                    }
+                    currentHistoryHasMore = Boolean(data.has_more);
+                    currentHistoryOldestTs = data.oldest_timestamp || data.history[0].timestamp;
+                    data.history.forEach(msg => {
+                        chatBox.appendChild(createHistoryMessageElement(msg));
+                    });
+                    renderLoadMoreHistoryButton(sid);
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+            } catch (err) {
+                chatBox.innerHTML = '<div class="text-center text-xs text-rose-400 mt-10">履歴の読み込みに失敗しました</div>';
+            }
+        }
+
+        // ==============================================================================
+        // 3. 複数画像・ソースコード・ドキュメントの添付処理
+        // ==============================================================================
+        const MAX_ATTACHMENTS = 5;
+        const MAX_DOC_BYTES = 4 * 1024 * 1024;
+        const MAX_TEXT_CHARS = 120000;
+        const BINARY_DOC_FORMATS = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
+
+        let attachedImages = [];
+        let attachedFiles = [];
+
+        const chatFileInput = document.getElementById('chat-file-input');
+        const clipBtn = document.getElementById('clip-btn');
+        const clipBadge = document.getElementById('clip-badge');
+        const chatImagesContainer = document.getElementById('chat-images-container');
+        const chatImagesList = document.getElementById('chat-images-list');
+        const chatImagesCount = document.getElementById('chat-images-count');
+        const chatImagesClearAll = document.getElementById('chat-images-clear-all');
+
+        clipBtn.addEventListener('click', () => chatFileInput.click());
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return `${bytes}B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+        }
+
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = (e) => {
+                    const result = String(e.target.result || '');
+                    resolve(result.includes(',') ? result.split(',')[1] : result);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = (e) => resolve(String(e.target.result || ''));
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        function resizeAndCompressImage(file, maxDimension = 1200, quality = 0.8) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        let {
+                            width,
+                            height
+                        } = img;
+                        if (width > maxDimension || height > maxDimension) {
+                            if (width > height) {
+                                height = Math.round((height * maxDimension) / width);
+                                width = maxDimension;
+                            } else {
+                                width = Math.round((width * maxDimension) / height);
+                                height = maxDimension;
+                            }
+                        }
+                        const cvs = document.createElement('canvas');
+                        cvs.width = width;
+                        cvs.height = height;
+                        const c = cvs.getContext('2d');
+                        c.drawImage(img, 0, 0, width, height);
+                        const compressedDataUrl = cvs.toDataURL('image/jpeg', quality);
+                        const b64 = compressedDataUrl.split(',')[1];
+                        resolve({
+                            dataUrl: compressedDataUrl,
+                            base64: b64
+                        });
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function updateImagesUI() {
+            chatImagesList.innerHTML = '';
+            const totalCount = attachedImages.length + attachedFiles.length;
+            if (totalCount === 0) {
+                chatImagesContainer.classList.add('hidden');
+                clipBadge.classList.add('hidden');
+                clipBtn.classList.replace('text-teal-400', 'text-white/70');
+                return;
+            }
+            chatImagesContainer.classList.remove('hidden');
+            clipBadge.classList.remove('hidden');
+            clipBadge.innerText = totalCount;
+            clipBtn.classList.replace('text-white/70', 'text-teal-400');
+            chatImagesCount.innerText = `添付: ${totalCount}/${MAX_ATTACHMENTS}`;
+
+            attachedImages.forEach((img, index) => {
+                const thumb = document.createElement('div');
+                thumb.className = 'relative flex-shrink-0 group';
+                thumb.innerHTML = `
+          <img src="${img.dataUrl}" class="h-16 w-16 rounded-xl border border-white/20 object-cover shadow-md bg-black/40">
+          <span class="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-black/70 text-[9px] font-mono text-white/80">#${index + 1}</span>
+          <button data-id="${img.id}" data-kind="image" class="remove-single-item absolute -top-1.5 -right-1.5 w-5 h-5 bg-rose-500 hover:bg-rose-400 rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-md transition-transform active:scale-90">✕</button>
+        `;
+                chatImagesList.appendChild(thumb);
+            });
+
+            attachedFiles.forEach((f) => {
+                const chip = document.createElement('div');
+                chip.className = 'relative flex-shrink-0 flex items-center gap-2 px-3 py-2 h-16 max-w-[200px] rounded-xl border border-white/15 bg-[#121218]/90 shadow-md';
+                const badgeColor = f.kind === 'document' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30';
+                chip.innerHTML = `
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase border ${badgeColor} shrink-0">${escapeHTML(f.ext || 'FILE')}</span>
+          <div class="min-w-0">
+            <p class="text-[11px] text-white/90 truncate font-medium" title="${escapeHTML(f.name)}">${escapeHTML(f.name)}</p>
+            <p class="text-[9px] font-mono text-white/40">${formatFileSize(f.size)}</p>
+          </div>
+          <button data-id="${f.id}" data-kind="file" class="remove-single-item absolute -top-1.5 -right-1.5 w-5 h-5 bg-rose-500 hover:bg-rose-400 rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-md transition-transform active:scale-90">✕</button>
+        `;
+                chatImagesList.appendChild(chip);
+            });
+
+            chatImagesList.querySelectorAll('.remove-single-item').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const targetId = e.currentTarget.getAttribute('data-id');
+                    const kind = e.currentTarget.getAttribute('data-kind');
+                    if (kind === 'image') {
+                        attachedImages = attachedImages.filter(im => im.id !== targetId);
+                    } else {
+                        attachedFiles = attachedFiles.filter(f => f.id !== targetId);
+                    }
+                    updateImagesUI();
+                });
+            });
+        }
+
+        chatImagesClearAll.addEventListener('click', () => {
+            attachedImages = [];
+            attachedFiles = [];
+            updateImagesUI();
+        });
+
+        async function processSelectedFiles(fileList) {
+            const files = Array.from(fileList || []);
+            if (files.length === 0) return;
+
+            const currentTotal = attachedImages.length + attachedFiles.length;
+            const remainingSlots = MAX_ATTACHMENTS - currentTotal;
+            if (remainingSlots <= 0) {
+                showToast(`添付は合計最大${MAX_ATTACHMENTS}件までです`, 'alert');
+                return;
+            }
+
+            const targetFiles = files.slice(0, remainingSlots);
+            if (files.length > remainingSlots) {
+                showToast(`上限${MAX_ATTACHMENTS}件のため先頭${remainingSlots}件を追加しました`, 'info');
+            }
+            showToast('ファイルを読み込み中...', 'info');
+
+            for (const file of targetFiles) {
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                const isImage = file.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext);
+
+                try {
+                    if (isImage) {
+                        const {
+                            dataUrl,
+                            base64
+                        } = await resizeAndCompressImage(file);
+                        attachedImages.push({
+                            id: `img_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                            dataUrl,
+                            base64
+                        });
+                    } else if (BINARY_DOC_FORMATS.includes(ext)) {
+                        if (file.size > MAX_DOC_BYTES) {
+                            showToast(`${file.name} は4MBを超えているため添付できません`, 'alert');
+                            continue;
+                        }
+                        const base64 = await readFileAsBase64(file);
+                        attachedFiles.push({
+                            id: `file_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                            name: file.name,
+                            ext,
+                            kind: 'document',
+                            format: ext,
+                            base64,
+                            size: file.size
+                        });
+                    } else {
+                        if (file.size > MAX_DOC_BYTES) {
+                            showToast(`${file.name} はサイズが大きすぎます（上限4MB）`, 'alert');
+                            continue;
+                        }
+                        let textContent = await readFileAsText(file);
+                        if (textContent.length > MAX_TEXT_CHARS) {
+                            textContent = textContent.substring(0, MAX_TEXT_CHARS) + "\n...（文字数上限のため以降省略）";
+                            showToast(`${file.name} は長文のため先頭12万文字を読み込みました`, 'info');
+                        }
+                        attachedFiles.push({
+                            id: `file_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                            name: file.name,
+                            ext: ext || 'txt',
+                            kind: 'text',
+                            content: textContent,
+                            size: file.size
+                        });
+                    }
+                } catch (err) {
+                    console.error('File read error:', err);
+                    showToast(`${file.name} の読み込みに失敗しました`, 'alert');
+                }
+            }
+            updateImagesUI();
+        }
+
+        chatFileInput.addEventListener('change', async (e) => {
+            await processSelectedFiles(e.target.files);
+            chatFileInput.value = '';
+        });
+
+        const chatSectionEl = document.getElementById('chat-section');
+        const chatDropOverlay = document.getElementById('chat-drop-overlay');
+        let dragCounter = 0;
+
+        chatSectionEl.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            dragCounter++;
+            chatDropOverlay.classList.remove('hidden');
+        });
+        chatSectionEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+        });
+        chatSectionEl.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                chatDropOverlay.classList.add('hidden');
+            }
+        });
+        chatSectionEl.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            dragCounter = 0;
+            chatDropOverlay.classList.add('hidden');
+            if (e.dataTransfer?.files?.length > 0) {
+                await processSelectedFiles(e.dataTransfer.files);
+            }
+        });
+
+        // ==============================================================================
+        // 4. チャット・ストリーミング処理（AbortController ＋ 音声割り込み対応）
+        // ==============================================================================
+        const textInput = document.getElementById('textInput');
+        const sendBtn = document.getElementById('send-btn');
+        const sendIcon = document.getElementById('send-icon');
+        const stopIcon = document.getElementById('stop-icon');
+        const micBtn = document.getElementById('mic-btn');
+        const handsfreeBtn = document.getElementById('handsfree-btn');
+        const handsfreeDot = document.getElementById('handsfree-dot');
+
+        function setStreamingUI(isStreaming) {
+            if (isStreaming) {
+                sendIcon.classList.add('hidden');
+                stopIcon.classList.remove('hidden');
+                sendBtn.classList.replace('bg-indigo-600/80', 'bg-rose-600/90');
+                sendBtn.classList.replace('hover:bg-indigo-500', 'hover:bg-rose-500');
+                sendBtn.title = '生成を停止';
+            } else {
+                sendIcon.classList.remove('hidden');
+                stopIcon.classList.add('hidden');
+                sendBtn.classList.replace('bg-rose-600/90', 'bg-indigo-600/80');
+                sendBtn.classList.replace('hover:bg-rose-500', 'hover:bg-indigo-500');
+                sendBtn.title = '送信';
+            }
+        }
+
+        // 現在の生成＆音声を即座に中断する共通関数（停止ボタン＆音声割り込みで共用）
+        function abortCurrentGeneration(silent = false) {
+            if (!activeAbortController) return;
+            const cancelTargetId = activeRequestId;
+            const controllerToAbort = activeAbortController;
+            activeAbortController = null;
+            activeRequestId = null;
+            controllerToAbort.abort();
+
+            if (cancelTargetId && BASE_API_URL && idToken) {
+                const cleanApiUrl = BASE_API_URL.replace(/\/+$/, '');
+                fetch(`${cleanApiUrl}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${idToken}`
+                    },
+                    body: JSON.stringify({
+                        request_id: cancelTargetId
+                    }),
+                    keepalive: true
+                }).catch(() => {});
+            }
+            if (!silent) showToast('生成を停止しました', 'info');
+        }
+
+        function appendUserMessage(text, images = [], files = []) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex gap-4 w-full justify-end animate-fade-in';
+
+            let contentHTML = '';
+            if (images && images.length > 0) {
+                const gridCols = images.length === 1 ? 'grid-cols-1' : (images.length === 2 ? 'grid-cols-2' : 'grid-cols-3');
+                contentHTML += `<div class="grid ${gridCols} gap-2 mb-2 max-w-sm">`;
+                images.forEach((img, i) => {
+                    contentHTML += `
+            <div class="relative overflow-hidden rounded-xl border border-white/20 bg-black/40">
+              <img src="${img.dataUrl}" class="w-full h-24 object-cover">
+              <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-mono text-white/80">#${i + 1}</span>
+            </div>
+          `;
+                });
+                contentHTML += `</div>`;
+            }
+            if (files && files.length > 0) {
+                contentHTML += `<div class="flex flex-wrap justify-end gap-1.5 mb-2 max-w-sm">`;
+                files.forEach((f) => {
+                    contentHTML += `
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200">
+              <span class="text-[9px] font-mono uppercase px-1 py-0.5 rounded bg-black/40 text-indigo-300">${escapeHTML(f.ext || 'FILE')}</span>
+              <span class="truncate max-w-[160px] text-[11px]">${escapeHTML(f.name)}</span>
+            </div>
+          `;
+                });
+                contentHTML += `</div>`;
+            }
+            if (text) {
+                contentHTML += `<div class="max-w-full w-fit bg-white/10 text-white rounded-2xl px-4 py-2 text-sm font-light leading-normal whitespace-pre-wrap break-words border border-white/5 text-left select-text">${escapeHTML(text)}</div>`;
+            }
+
+            wrapper.innerHTML = `<div class="flex flex-col items-end max-w-[85%]">${contentHTML}</div>`;
+            chatBox.appendChild(wrapper);
+            setTimeout(() => {
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 50);
+        }
+
+        function createStreamingBubble() {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex gap-4 w-full justify-start animate-fade-in';
+            wrapper.innerHTML = `
+        <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0 text-cyan-400 font-bold text-xs">AI</div>
+        <div class="flex-1 max-w-[85%] text-white/90 text-sm font-light leading-relaxed break-words pt-1 space-y-2 select-text markdown-content">
+          <div class="streaming-content typing-cursor text-teal-100"></div>
+        </div>`;
+            chatBox.appendChild(wrapper);
+            setTimeout(() => {
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }, 50);
+            return wrapper.querySelector('.streaming-content');
+        }
+
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const plain = text.replace(/[*#_`]/g, '');
+                lastSpokenPlainText = plain;
+                audioStartedAt = Date.now();
+                const uttr = new SpeechSynthesisUtterance(plain);
+                uttr.lang = 'ja-JP';
+                uttr.rate = 1.05;
+                uttr.onstart = () => setAIState('speaking');
+                uttr.onend = () => {
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                    if (isHandsFreeMode) resetHandsFreeIdleTimer();
+                };
+                uttr.onerror = () => {
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                    if (isHandsFreeMode) resetHandsFreeIdleTimer();
+                };
+                window.speechSynthesis.speak(uttr);
+            }
+        }
+
+        function playPollyAudio(base64Data, plainTextForEchoGuard = "") {
+            if (!base64Data) return;
+            try {
+                const binaryString = atob(base64Data);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+                const url = URL.createObjectURL(new Blob([bytes], {
+                    type: 'audio/mp3'
+                }));
+                stopAudio();
+
+                lastSpokenPlainText = plainTextForEchoGuard.replace(/[*#_`]/g, '');
+                audioStartedAt = Date.now();
+                currentAudio = new Audio(url);
+
+                // ★Web Audio API AnalyserNode に接続してオーブを音声振幅連動にする
+                try {
+                    const ctxAudio = ensureAudioContext();
+                    currentMediaSource = ctxAudio.createMediaElementSource(currentAudio);
+                    currentAnalyser = ctxAudio.createAnalyser();
+                    currentAnalyser.fftSize = 128;
+                    analyserDataArray = new Uint8Array(currentAnalyser.frequencyBinCount);
+                    currentMediaSource.connect(currentAnalyser);
+                    currentAnalyser.connect(ctxAudio.destination);
+                } catch (audioGraphErr) {
+                    console.warn('AnalyserNode attach skipped:', audioGraphErr);
+                }
+
+                setAIState('speaking');
+                currentAudio.onended = () => {
+                    cleanupAudioAnalyser();
+                    URL.revokeObjectURL(url);
+                    currentAudio = null;
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                    if (isHandsFreeMode) resetHandsFreeIdleTimer();
+                };
+                currentAudio.onerror = () => {
+                    cleanupAudioAnalyser();
+                    currentAudio = null;
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                    if (isHandsFreeMode) resetHandsFreeIdleTimer();
+                };
+                currentAudio.play().catch(() => {
+                    cleanupAudioAnalyser();
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                });
+            } catch (e) {
+                cleanupAudioAnalyser();
+                setAIState(isHandsFreeMode ? 'listening' : 'idle');
+            }
+        }
+
+        async function handleSendMessage(text) {
+            if ((!text || !text.trim()) && attachedImages.length === 0 && attachedFiles.length === 0) return;
+
+            // 割り込み等で前の生成が動いていれば即座に停止して次へ進む
+            if (activeAbortController) {
+                abortCurrentGeneration(true);
+            }
+
+            if (!(await ensureValidToken())) {
+                showToast("認証セッションが切れました。再度ログインしてください。", "alert");
+                return;
+            }
+
+            // 初回送信時も含め、リロード復元用に現在のセッションIDを確実に保存
+            localStorage.setItem('AEGIS_SESSION_ID', currentSessionId);
+
+            playSound('beep');
+            const sentImages = [...attachedImages];
+            const sentFiles = [...attachedFiles];
+            appendUserMessage(text, sentImages, sentFiles);
+            textInput.value = '';
+            textInput.style.height = '40px';
+
+            attachedImages = [];
+            attachedFiles = [];
+            updateImagesUI();
+
+            setAIState('thinking');
+            stopAudio();
+
+            if (!BASE_API_URL) {
+                showToast("設定からAPI URLを入力してください", "alert");
+                setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                return;
+            }
+
+            let currentStreamingText = "";
+            let contentDiv = null;
+            let currentActionData = null;
+            const myController = new AbortController();
+            const myRequestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            activeAbortController = myController;
+            activeRequestId = myRequestId;
+            setStreamingUI(true);
+
+            try {
+                const cleanApiUrl = BASE_API_URL.replace(/\/+$/, '');
+
+                const imagesBase64List = sentImages.map(img => img.base64);
+                const primaryImage = imagesBase64List.length > 0 ? imagesBase64List[0] : null;
+                const payloadFiles = sentFiles.map(f => ({
+                    name: f.name,
+                    kind: f.kind,
+                    format: f.format || f.ext,
+                    content: f.kind === 'text' ? f.content : undefined,
+                    base64: f.kind === 'document' ? f.base64 : undefined
+                }));
+
+                const res = await fetch(`${cleanApiUrl}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${idToken}`
+                    },
+                    signal: myController.signal,
+                    body: JSON.stringify({
+                        message: text,
+                        voice_mode: isVoiceEnabled,
+                        image_base64: primaryImage,
+                        images_base64: imagesBase64List,
+                        attached_files: payloadFiles,
+                        session_id: currentSessionId,
+                        is_first_message: isFirstMessageInSession,
+                        selected_model: document.getElementById('model-selector').value,
+                        request_id: myRequestId
+                    })
+                });
+
+                if (res.status === 401 || res.status === 403) {
+                    clearAuthTokens();
+                    showLoginScreen();
+                    throw new Error("認証セッションが切れました。再度ログインしてください。");
+                }
+                if (!res.ok) throw new Error(`サーバーエラー: ${res.status}`);
+
+                isFirstMessageInSession = false;
+                playSound('success');
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+
+                const processSSELine = (rawLine) => {
+                    const trimmedLine = rawLine.trim();
+                    if (!trimmedLine || trimmedLine.startsWith(':')) return;
+                    const jsonStr = trimmedLine.startsWith('data:') ? trimmedLine.substring(5).trim() : trimmedLine;
+
+                    try {
+                        const data = JSON.parse(jsonStr);
+                        if (data.type === 'chunk') {
+                            if (!contentDiv) contentDiv = createStreamingBubble();
+                            currentStreamingText += data.text;
+                            contentDiv.textContent = currentStreamingText;
+                            chatBox.scrollTop = chatBox.scrollHeight;
+                        } else if (data.type === 'action') {
+                            currentActionData = data.data;
+                        } else if (data.type === 'done') {
+                            if (!contentDiv) contentDiv = createStreamingBubble();
+                            contentDiv.classList.remove('typing-cursor', 'text-teal-100');
+                            let finalHTML = renderSafeMarkdown(currentStreamingText || "（完了しました）");
+                            const action = data.action || currentActionData;
+                            if (action && action.type === 'approval' && action.reply) {
+                                finalHTML = renderSafeMarkdown(action.reply);
+                            } else if (action && action.type === 'navigation' && action.action_url) {
+                                finalHTML += `<div class="mt-3 p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="text-[10px] text-white/40 uppercase tracking-wider mb-0.5">Navigation Ready</p><p class="text-xs font-medium text-white/90">${escapeHTML(action.destination || '目的地')}</p></div><a href="${escapeHTML(action.action_url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors">Start</a></div>`;
+                            }
+                            contentDiv.innerHTML = finalHTML;
+                            enhanceCodeBlocks(contentDiv);
+                            chatBox.scrollTop = chatBox.scrollHeight;
+
+                            if (data.cost_info) {
+                                const costBadge = document.getElementById('admin-cost-badge');
+                                if (costBadge) {
+                                    costBadge.classList.remove('hidden');
+                                    costBadge.innerText = `¥${data.cost_info.monthly_jpy.toLocaleString()}/月`;
+                                }
+                                const costMeta = document.createElement('div');
+                                costMeta.className = 'mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono text-white/35 flex flex-wrap gap-x-3 gap-y-1';
+                                costMeta.innerText = `[${data.cost_info.model}] In:${data.cost_info.input_tokens} / Out:${data.cost_info.output_tokens} tok (約¥${data.cost_info.turn_jpy})`;
+                                contentDiv.parentElement.appendChild(costMeta);
+                                chatBox.scrollTop = chatBox.scrollHeight;
+                            }
+
+                            if (isVoiceEnabled && data.audio_base64) {
+                                playPollyAudio(data.audio_base64, currentStreamingText);
+                            } else if (isVoiceEnabled && !data.audio_base64 && currentStreamingText) {
+                                speakText(currentStreamingText);
+                            } else {
+                                setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                            }
+                        } else if (data.type === 'error') {
+                            if (!contentDiv) contentDiv = createStreamingBubble();
+                            contentDiv.classList.remove('typing-cursor', 'text-teal-100');
+                            contentDiv.innerHTML = `<span class="text-rose-400">${escapeHTML(data.text)}</span>`;
+                            setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                        }
+                    } catch (e) {}
+                };
+
+                while (true) {
+                    const {
+                        done,
+                        value
+                    } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, {
+                        stream: true
+                    });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        processSSELine(line);
+                    }
+                }
+                // ★ストリーム終了時にバッファへ残った最後の行も取りこぼさず処理
+                buffer += decoder.decode();
+                if (buffer.trim()) {
+                    for (const line of buffer.split('\n')) {
+                        processSSELine(line);
+                    }
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    if (contentDiv) {
+                        contentDiv.classList.remove('typing-cursor', 'text-teal-100');
+                        contentDiv.innerHTML = renderSafeMarkdown(currentStreamingText || "") + `<p class="text-[11px] text-white/40 mt-2">（割り込み／中断）</p>`;
+                        enhanceCodeBlocks(contentDiv);
+                    }
+                } else {
+                    setAIState(isHandsFreeMode ? 'listening' : 'idle');
+                    showToast('通信エラーが発生しました', 'alert');
+                    if (contentDiv) {
+                        contentDiv.classList.remove('typing-cursor', 'text-teal-100');
+                        contentDiv.innerHTML = `<span class="text-rose-400">⚠️ 通信エラー: ${escapeHTML(err.message)}</span>`;
+                    } else {
+                        const errDiv = createStreamingBubble();
+                        errDiv.classList.remove('typing-cursor', 'text-teal-100');
+                        errDiv.innerHTML = `<span class="text-rose-400">⚠️ 通信エラー: ${escapeHTML(err.message)}</span>`;
+                    }
+                }
+            } finally {
+                if (activeAbortController === myController) {
+                    activeAbortController = null;
+                    activeRequestId = null;
+                    setStreamingUI(false);
+                }
+            }
+        }
+
+        textInput.addEventListener('input', () => {
+            textInput.style.height = '40px';
+            textInput.style.height = `${Math.max(Math.min(textInput.scrollHeight, 128), 40)}px`;
+        });
+
+        sendBtn.addEventListener('click', () => {
+            if (activeAbortController) {
+                abortCurrentGeneration(false);
+            } else {
+                handleSendMessage(textInput.value);
+            }
+        });
+
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (e.isComposing || e.keyCode === 229 || e.shiftKey) return;
+                e.preventDefault();
+                if (!activeAbortController) handleSendMessage(textInput.value);
+            }
+        });
+
+        // ==============================================================================
+        // ★5. 音声認識 ＆ ハンズフリー連続会話（割り込み / バージイン対応）
+        // ==============================================================================
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognizer = null;
+        let isListening = false;
+        let liveRestartTimer = null;
+
+        // AI自身の音声をマイクが拾ったエコーかどうかを簡易判定
+        function isLikelySelfEcho(spokenSnippet) {
+            const clean = String(spokenSnippet || '').replace(/[\s。、！？,.!?]/g, '');
+            if (!clean || clean.length < 2) return true;
+            // 再生直後350msはスピーカー出力の立ち上がりノイズを無視
+            if (currentAIState === 'speaking' && (Date.now() - audioStartedAt) < 350) return true;
+            if (currentAIState === 'speaking' && lastSpokenPlainText) {
+                const aiClean = lastSpokenPlainText.replace(/[\s。、！？,.!?]/g, '');
+                if (clean.length >= 3 && aiClean.includes(clean)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateHandsFreeButtonUI() {
+            if (isHandsFreeMode) {
+                handsfreeBtn.className = 'px-2.5 py-1.5 rounded-full border border-rose-500/50 bg-rose-500/20 text-[11px] font-medium text-rose-200 flex items-center gap-1.5 shadow-lg shadow-rose-500/15 active:scale-95 transition-all';
+                handsfreeDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping';
+            } else {
+                handsfreeBtn.className = 'px-2.5 py-1.5 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 transition-all text-[11px] font-medium text-white/60 hover:text-white flex items-center gap-1.5 active:scale-95';
+                handsfreeDot.className = 'w-1.5 h-1.5 rounded-full bg-white/30';
+            }
+        }
+
+        function clearHandsFreeIdleTimer() {
+            if (handsFreeIdleTimer) {
+                clearTimeout(handsFreeIdleTimer);
+                handsFreeIdleTimer = null;
+            }
+        }
+
+        function stopHandsFreeMode(reasonMsg = 'Live会話 OFF') {
+            isHandsFreeMode = false;
+            updateHandsFreeButtonUI();
+            clearHandsFreeIdleTimer();
+            clearTimeout(liveRestartTimer);
+            if (recognizer) {
+                try {
+                    recognizer.stop();
+                } catch (e) {}
+            }
+            releaseAecStream();
+            liveTranscriptPreview.classList.add('hidden');
+            document.getElementById('mic-pulse').classList.add('hidden');
+            micBtn.classList.replace('text-rose-400', 'text-white/70');
+            if (currentAIState === 'listening') setAIState('idle');
+            showToast(reasonMsg, 'info');
+        }
+
+        function resetHandsFreeIdleTimer() {
+            clearHandsFreeIdleTimer();
+            if (!isHandsFreeMode) return;
+            handsFreeIdleTimer = setTimeout(() => {
+                if (!isHandsFreeMode) return;
+                if (currentAIState === 'listening') {
+                    stopHandsFreeMode('3分間無音のためLive会話を自動終了しました');
+                } else {
+                    // 思考中・発話中にタイムアウトが発火した場合はタイマーを再セット
+                    resetHandsFreeIdleTimer();
+                }
+            }, HANDSFREE_IDLE_TIMEOUT_MS);
+        }
+
+        async function enableBrowserEchoCancellation() {
+            if (aecMicStream) return;
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    // ブラウザのハードウェアエコーキャンセル(AEC)を有効化してスピーカー環境での誤割り込みを軽減
+                    aecMicStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        }
+                    });
+                } catch (e) {
+                    console.warn('AEC stream init skipped:', e);
+                }
+            }
+        }
+
+        function releaseAecStream() {
+            if (aecMicStream) {
+                aecMicStream.getTracks().forEach(t => t.stop());
+                aecMicStream = null;
+            }
+        }
+
+        function startSpeechRecognizer(continuousMode) {
+            if (!SpeechRecognition) {
+                showToast('このブラウザは音声認識に対応していません（Chrome/Edge推奨）', 'alert');
+                return;
+            }
+            if (recognizer && isListening) {
+                try {
+                    recognizer.stop();
+                } catch (e) {}
+            }
+
+            recognizer = new SpeechRecognition();
+            recognizer.lang = 'ja-JP';
+            recognizer.continuous = Boolean(continuousMode);
+            recognizer.interimResults = Boolean(continuousMode);
+
+            recognizer.onstart = () => {
+                isListening = true;
+                document.getElementById('mic-pulse').classList.remove('hidden');
+                micBtn.classList.replace('text-white/70', 'text-rose-400');
+                if (currentAIState === 'idle') setAIState('listening');
+            };
+
+            recognizer.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const res = event.results[i];
+                    if (res.isFinal) {
+                        finalTranscript += res[0].transcript;
+                    } else {
+                        interimTranscript += res[0].transcript;
+                    }
+                }
+
+                // ★ハンズフリー（Live会話）モード時のリアルタイム割り込み（バージイン）
+                if (isHandsFreeMode) {
+                    const liveText = (finalTranscript || interimTranscript).trim();
+                    if (liveText && !isLikelySelfEcho(liveText)) {
+                        resetHandsFreeIdleTimer();
+                        liveTranscriptPreview.textContent = `🎤 ${liveText}`;
+                        liveTranscriptPreview.classList.remove('hidden');
+
+                        // AIが発話中・思考中なら即座に割り込んで停止！
+                        if (currentAIState === 'speaking' || currentAIState === 'thinking' || activeAbortController) {
+                            stopAudio();
+                            abortCurrentGeneration(true);
+                            playSound('interrupt');
+                            setAIState('listening');
+                        }
+                    }
+                }
+
+                const committed = finalTranscript.trim();
+                if (committed) {
+                    liveTranscriptPreview.classList.add('hidden');
+                    liveTranscriptPreview.textContent = '';
+
+                    if (isHandsFreeMode && isLikelySelfEcho(committed)) {
+                        return;
+                    }
+
+                    // 割り込みキーワード単体（「ストップ」「止まって」等）なら送信せず停止だけで完了
+                    if (isHandsFreeMode && /^(ストップ|止まって|待って|キャンセル|静かにして)$/.test(committed)) {
+                        stopAudio();
+                        abortCurrentGeneration(true);
+                        setAIState('listening');
+                        showToast('音声で停止しました', 'info');
+                        return;
+                    }
+
+                    handleSendMessage(committed);
+                }
+            };
+
+            recognizer.onerror = (e) => {
+                isListening = false;
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    isHandsFreeMode = false;
+                    updateHandsFreeButtonUI();
+                    releaseAecStream();
+                    document.getElementById('mic-pulse').classList.add('hidden');
+                    micBtn.classList.replace('text-rose-400', 'text-white/70');
+                    setAIState('idle');
+                    showToast('マイクの許可が必要です', 'alert');
+                } else if (e.error === 'no-speech') {
+                    if (!isHandsFreeMode) {
+                        showToast('音声が検出されませんでした', 'info');
+                    }
+                } else if (e.error !== 'aborted') {
+                    if (!isHandsFreeMode) showToast(`音声入力エラー: ${e.error}`, 'alert');
+                }
+            };
+
+            recognizer.onend = () => {
+                isListening = false;
+                liveTranscriptPreview.classList.add('hidden');
+
+                // ★ハンズフリー（Live会話）モードONなら自動でマイク待機を再開
+                if (isHandsFreeMode) {
+                    clearTimeout(liveRestartTimer);
+                    liveRestartTimer = setTimeout(() => {
+                        if (isHandsFreeMode && !isListening) {
+                            try {
+                                startSpeechRecognizer(true);
+                            } catch (e) {}
+                        }
+                    }, 250);
+                } else {
+                    document.getElementById('mic-pulse').classList.add('hidden');
+                    micBtn.classList.replace('text-rose-400', 'text-white/70');
+                    if (currentAIState === 'listening') setAIState('idle');
+                }
+            };
+
+            try {
+                recognizer.start();
+            } catch (e) {
+                if (!isHandsFreeMode) showToast('音声入力を開始できませんでした', 'alert');
+            }
+        }
+
+        // Live会話（ハンズフリー＆割り込み）トグル
+        handsfreeBtn.addEventListener('click', async () => {
+            if (!SpeechRecognition) {
+                showToast('このブラウザはLive会話非対応です（PC Chrome/Edge推奨）', 'alert');
+                return;
+            }
+
+            isHandsFreeMode = !isHandsFreeMode;
+            updateHandsFreeButtonUI();
+
+            if (isHandsFreeMode) {
+                ensureAudioContext();
+                if (!isVoiceEnabled) setVoiceEnabled(true, true);
+                await enableBrowserEchoCancellation();
+                playSound('success');
+                showToast('Live会話 ON（3分無音で自動終了・割り込み可）', 'success');
+                setAIState('listening');
+                resetHandsFreeIdleTimer();
+                startSpeechRecognizer(true);
+            } else {
+                stopHandsFreeMode('Live会話 OFF');
+            }
+        });
+
+        // 通常のワンショット音声入力ボタン
+        micBtn.addEventListener('click', () => {
+            if (isHandsFreeMode) {
+                // Live会話中にマイクボタンを押したらLive会話をOFF
+                handsfreeBtn.click();
+                return;
+            }
+            if (isListening && recognizer) {
+                try {
+                    recognizer.stop();
+                } catch (e) {}
+            } else {
+                stopAudio();
+                playSound('beep');
+                startSpeechRecognizer(false);
+            }
+        });
+
+        // メール送信承認ボタンのイベント委譲
+        chatBox.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('approve-btn')) {
+                const btn = e.target;
+                const actionId = btn.getAttribute('data-id');
+
+                if (!(await ensureValidToken())) {
+                    showToast("再ログインしてください", "alert");
+                    return;
+                }
+
+                btn.disabled = true;
+                btn.innerText = "送信中...";
+                btn.classList.add('opacity-50');
+
+                try {
+                    const cleanApiUrl = BASE_API_URL.replace(/\/+$/, '');
+                    const res = await fetch(`${cleanApiUrl}/approve`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${idToken}`
+                        },
+                        body: JSON.stringify({
+                            action_id: actionId
+                        })
+                    });
+
+                    const data = await res.json();
+
+                    if (data.status === "success") {
+                        btn.innerText = "✓ 送信完了";
+                        btn.classList.replace('bg-indigo-600', 'bg-teal-600');
+                        showToast(data.message, "success");
+                    } else {
+                        btn.innerText = "✕ 送信失敗";
+                        btn.classList.replace('bg-indigo-600', 'bg-rose-600');
+                        showToast(data.message, "alert");
+                    }
+                } catch (err) {
+                    btn.innerText = "✕ エラー";
+                    showToast("通信エラーが発生しました", "alert");
+                }
+            }
+        });
+
+        // ==============================================================================
+        // 6. タブ切り替え & Vision（画像解析）機能
+        // ==============================================================================
+        const tabChat = document.getElementById('tab-chat');
+        const tabVision = document.getElementById('tab-vision');
+        const chatSection = document.getElementById('chat-section');
+        const visionSection = document.getElementById('vision-section');
+
+        function switchTab(activeTab) {
+            if (activeTab === 'chat') {
+                tabChat.className = "pb-3 text-xs font-medium tracking-wide text-white border-b-2 border-indigo-400 transition-all whitespace-nowrap";
+                tabVision.className = "pb-3 text-xs font-medium tracking-wide text-white/40 hover:text-white/70 border-b-2 border-transparent transition-all whitespace-nowrap";
+                chatSection.classList.remove('hidden');
+                visionSection.classList.add('hidden');
+            } else {
+                tabVision.className = "pb-3 text-xs font-medium tracking-wide text-white border-b-2 border-teal-400 transition-all whitespace-nowrap";
+                tabChat.className = "pb-3 text-xs font-medium tracking-wide text-white/40 hover:text-white/70 border-b-2 border-transparent transition-all whitespace-nowrap";
+                chatSection.classList.add('hidden');
+                visionSection.classList.remove('hidden');
+            }
+        }
+        tabChat.addEventListener('click', () => switchTab('chat'));
+        tabVision.addEventListener('click', () => switchTab('vision'));
+
+        const fileInput = document.getElementById('file-input');
+        const imagePreview = document.getElementById('image-preview');
+        let currentVisionBase64 = null;
+        let extractedData = null;
+
+        document.getElementById('drop-zone').addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('vision-filename').innerText = file.name;
+            document.getElementById('vision-status').innerText = 'Ready to analyze';
+            try {
+                const {
+                    dataUrl,
+                    base64
+                } = await resizeAndCompressImage(file);
+                imagePreview.src = dataUrl;
+                currentVisionBase64 = base64;
+                document.getElementById('vision-preview-card').classList.remove('hidden');
+                document.getElementById('vision-result-container').classList.add('hidden');
+            } catch (err) {
+                showToast('画像の読み込みに失敗しました', 'alert');
+            }
+            fileInput.value = '';
+        });
+
+        document.getElementById('analyze-btn').addEventListener('click', async () => {
+            if (!currentVisionBase64) return;
+            if (!(await ensureValidToken())) return showToast('再ログインしてください', 'alert');
+            playSound('beep');
+            setAIState('thinking');
+            document.getElementById('vision-status').innerText = 'Analyzing with Vision AI...';
+            if (!BASE_API_URL) return showToast('API URLを設定してください', 'alert');
+
+            try {
+                const cleanApiUrl = BASE_API_URL.replace(/\/+$/, '');
+                const res = await fetch(`${cleanApiUrl}/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${idToken}`
+                    },
+                    body: JSON.stringify({
+                        image_base64: currentVisionBase64
+                    })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    extractedData = data.data;
+                    renderTable(extractedData);
+                    setAIState('idle');
+                    playSound('success');
+                    document.getElementById('vision-status').innerText = 'Analysis complete';
+                } else {
+                    throw new Error(data.error || 'Failed to analyze');
+                }
+            } catch (e) {
+                setAIState('idle');
+                document.getElementById('vision-status').innerText = `Error: ${e.message}`;
+                showToast('Analysis failed', 'alert');
+            }
+        });
+
+        function renderTable(data) {
+            const container = document.getElementById('vision-result-container');
+            const table = document.getElementById('result-table');
+            container.classList.remove('hidden');
+            table.innerHTML = '';
+            if (!data || data.length === 0) return;
+            const headers = Object.keys(data[0]);
+            let thead = '<thead class="bg-white/5 border-b border-white/10"><tr>';
+            headers.forEach(h => {
+                thead += `<th class="p-3 font-medium text-white/90">${escapeHTML(h)}</th>`;
+            });
+            thead += '</tr></thead><tbody class="divide-y divide-white/5">';
+            let tbody = '';
+            data.forEach(row => {
+                tbody += '<tr>';
+                headers.forEach(h => {
+                    tbody += `<td class="p-3 text-white/60 font-light">${escapeHTML(row[h] || '')}</td>`;
+                });
+                tbody += '</tr>';
+            });
+            table.innerHTML = thead + tbody + '</tbody>';
+        }
+
+        document.getElementById('download-csv-btn').addEventListener('click', () => {
+            if (!extractedData) return;
+            const headers = Object.keys(extractedData[0]);
+            let csv = '\uFEFF' + headers.join(',') + '\n';
+            extractedData.forEach(row => {
+                csv += headers.map(h => `"${String(row[h] || '').replace(/"/g, '""')}"`).join(',') + '\n';
+            });
+            const url = URL.createObjectURL(new Blob([csv], {
+                type: 'text/csv;charset=utf-8;'
+            }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'extracted_data.csv';
+            a.click();
+            showToast('CSV Downloaded', 'success');
+        });
+
+        // ==============================================================================
+        // 7. 設定モーダル（設定の読み書き）
+        // ==============================================================================
+        const configModal = document.getElementById('config-modal');
+        let GOOGLE_CLIENT_ID = localStorage.getItem('AEGIS_GOOGLE_CLIENT_ID') || "";
+
+        document.getElementById('config-btn').addEventListener('click', () => {
+            document.getElementById('api-url-input').value = BASE_API_URL;
+            document.getElementById('cognito-domain-input').value = COGNITO_DOMAIN;
+            document.getElementById('client-id-input').value = CLIENT_ID;
+            document.getElementById('google-client-id-input').value = GOOGLE_CLIENT_ID;
+            configModal.classList.remove('hidden');
+        });
+
+        document.getElementById('close-modal-btn').addEventListener('click', () => configModal.classList.add('hidden'));
+
+        document.getElementById('save-config-btn').addEventListener('click', () => {
+            BASE_API_URL = document.getElementById('api-url-input').value.trim();
+            COGNITO_DOMAIN = document.getElementById('cognito-domain-input').value.trim();
+            CLIENT_ID = document.getElementById('client-id-input').value.trim();
+            GOOGLE_CLIENT_ID = document.getElementById('google-client-id-input').value.trim();
+
+            localStorage.setItem('AEGIS_API_URL', BASE_API_URL);
+            localStorage.setItem('AEGIS_COGNITO_DOMAIN', COGNITO_DOMAIN);
+            localStorage.setItem('AEGIS_CLIENT_ID', CLIENT_ID);
+            localStorage.setItem('AEGIS_GOOGLE_CLIENT_ID', GOOGLE_CLIENT_ID);
+
+            configModal.classList.add('hidden');
+            showToast('設定を保存しました', 'success');
+        });
+
+        document.getElementById('google-link-btn').addEventListener('click', () => {
+            const googleId = document.getElementById('google-client-id-input').value.trim();
+            if (!googleId) {
+                showToast('Google Client IDを入力して保存してください', 'alert');
+                return;
+            }
+            if (!BASE_API_URL) {
+                showToast('API URLが設定されていません', 'alert');
+                return;
+            }
+
+            const cleanApiUrl = BASE_API_URL.replace(/\/chat\/?$/, '').replace(/\/+$/, '');
+            const redirectUri = `${cleanApiUrl}/oauth2callback`;
+            const scope = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/spreadsheets";
+            const state = CURRENT_USER_ID;
+
+            const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${googleId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent&state=${state}`;
+            window.open(authUrl, '_blank');
+        });
+
+        // 初期化実行
+        checkAuth();
+    </script>
+</body>
+
+</html>
